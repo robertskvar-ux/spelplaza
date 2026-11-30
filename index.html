@@ -102208,7 +102208,7 @@ window.SPZ_PARTYQ = [
 ;
 (function() {
   const play = () => document.getElementById("play"), stage = () => document.getElementById("stage");
-  let busy = false;
+  let busy = false, wasPlaying = false, startT = 0;
   const css = document.createElement("style");
   css.textContent = "html:fullscreen body.spz-fsplay>header,html:fullscreen body.spz-fsplay header.top,body.spz-fsplay footer{display:none!important}html:fullscreen{background:var(--bg)}";
   document.head.append(css);
@@ -102219,18 +102219,30 @@ window.SPZ_PARTYQ = [
     const playing = !!p.offsetParent;
     const fs = !!document.fullscreenElement;
     document.body.classList.toggle("spz-fsplay", fs && playing);
-    if (!fs || !playing) {
+    if (!playing) {
       if (s.style.zoom) s.style.zoom = "";
+      wasPlaying = false;
       return;
     }
+    const start = !wasPlaying;
+    if (start) { wasPlaying = true; startT = Date.now(); }
     busy = true;
     s.style.zoom = "";
-    const top = s.getBoundingClientRect().top;
-    const availH = innerHeight - Math.max(0, top) - 16, availW = innerWidth - 36;
-    const natH = s.scrollHeight, natW = Math.max(s.scrollWidth, 1);
-    let z = Math.min(availW / natW, availH / Math.max(natH, 1));
-    z = Math.max(0.35, Math.min(2.2, z));
+    let stick = 0;
+    try { const h = document.querySelector("header.top") || document.querySelector("body>header"); if (h) { const cs = getComputedStyle(h); if (cs.position === "sticky" || cs.position === "fixed") stick = h.getBoundingClientRect().height; } } catch (e) {}
+    const pr = p.getBoundingClientRect(), sr = s.getBoundingClientRect();
+    let top, targetY = null;
+    if (fs) top = sr.top;
+    else { targetY = Math.max(0, pr.top + scrollY - stick - 6); top = sr.top + scrollY - targetY; }
+    const availH = innerHeight - Math.max(0, top) - 12, availW = (fs ? innerWidth - 36 : Math.min(innerWidth, p.clientWidth || innerWidth) - 8);
+    let natH = s.scrollHeight;
+    try { const s0 = s.getBoundingClientRect().top; s.querySelectorAll(":scope>*,:scope>*>*").forEach(c => { const r = c.getBoundingClientRect(); if (r.height && getComputedStyle(c).position !== "fixed") natH = Math.max(natH, r.bottom - s0); }); } catch (e) {}
+    const natW = Math.max(s.scrollWidth, 1);
+    let z = Math.min(availW / natW, (availH - 10) / Math.max(natH, 1)) * 0.985;
+    z = Math.max(0.35, Math.min(fs ? 2.2 : 1, z));
+    if (!fs && targetY != null && Date.now() - startT < 2500 && Math.abs(scrollY - targetY) > 4) scrollTo({ top: targetY, behavior: "instant" });
     if (Math.abs(z - 1) > 0.02) s.style.zoom = z.toFixed(3);
+    try { for (let k = 0; k < 3; k++) { const r2 = s.getBoundingClientRect(); let bot = r2.bottom; s.querySelectorAll(":scope>*,:scope>*>*").forEach(c => { const r = c.getBoundingClientRect(); if (r.height && getComputedStyle(c).position !== "fixed") bot = Math.max(bot, r.bottom); }); const t2 = r2.top, h2 = bot - t2, lim = innerHeight - (fs ? 0 : (r2.top - top)) - Math.max(0, top) - 14; if (h2 <= lim || h2 < 50) break; z = Math.max(0.35, z * lim / h2 * 0.99); s.style.zoom = z.toFixed(3); } } catch (e) {}
     busy = false;
   }
   document.addEventListener("fullscreenchange", () => {
@@ -102240,7 +102252,8 @@ window.SPZ_PARTYQ = [
   addEventListener("resize", () => setTimeout(fit, 60));
   setInterval(() => {
     fit();
-  }, 900);
+  }, Date.now() - startT < 3000 ? 300 : 900);
+  setInterval(() => { if (Date.now() - startT < 3000) fit(); }, 250);
   window.SPZ_FIT = fit;
 })();
 ;
